@@ -61,19 +61,30 @@ ol li{display:grid;grid-template-columns:5.2em 1fr;gap:8px;padding:11px 0;border
 ol time{color:var(--dim);font-variant-numeric:tabular-nums;font-size:15px}
 li.fire b,li.stop b{color:light-dark(#c01c33,#ff7d8e)}li.person b{color:var(--blue)}li.warn b{color:var(--warn)}
 li b{font-weight:600}
-#acts{display:grid;grid-template-columns:1.6fr 1fr;gap:10px;padding:10px 16px;border-top:1px solid var(--line);background:var(--bg)}
+#acts{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:10px;padding:10px 16px;border-top:1px solid var(--line);background:var(--bg)}
 #acts button{min-height:62px;border-radius:14px;font-weight:800;font-size:20px;position:relative;overflow:hidden}
-#speed{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--pane);border-radius:12px;padding:3px}
-#acts #speed button{min-height:44px;border-radius:10px;font-size:15px;font-weight:600;color:var(--dim)}
-#acts #speed button[aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:800;box-shadow:0 1px 3px #0004}
+#speed{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--pane);border-radius:12px;padding:3px}
+#speed button{min-height:52px;border-radius:10px;font-size:15px;font-weight:600;color:var(--dim)}
+#speed button[aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:800;box-shadow:0 1px 3px #0004}
 #stop{background:var(--fire);color:#fff}
 #stop:active{background:#a81529}
 #stop.held{background:var(--ink);color:var(--bg)}
-#stop i{position:absolute;inset:0;background:var(--ok);transform-origin:left;transform:scaleX(0)}
-#stop.holding i{transform:scaleX(1);transition:transform 1s linear}
-#stop span{position:relative}
-#home{background:var(--pane);border:2px solid var(--line)!important}
-#home:disabled{opacity:.5}
+#acts button{padding:0 4px}
+.hold{position:relative;overflow:hidden}
+.hold i{position:absolute;inset:0;background:var(--ok);transform-origin:left;transform:scaleX(0)}
+#f-go i{background:#8f1023}
+.hold.holding i{transform:scaleX(1);transition:transform 1s linear}
+.hold span{position:relative}
+#home,#fire{background:var(--pane);border:2px solid var(--line)!important}
+#fire{color:light-dark(#c01c33,#ff7d8e)}
+#home:disabled,#fire:disabled,#f-go:disabled{opacity:.45}
+#fire.on{background:var(--fire);color:#fff;opacity:1}
+#f-go{background:var(--fire);color:#fff;min-height:62px;user-select:none;-webkit-user-select:none;touch-action:none}
+#d-fire figure{margin-top:10px}#d-fire .screen{aspect-ratio:16/9}#d-fire .screen>*{object-fit:cover}
+#d-fire .screen>:not([hidden])~p{display:none}
+#d-fire dl{margin:4px 0 10px}#d-fire dl div{padding:8px 0}
+@media(max-height:700px){#d-fire{padding:14px 18px}#d-fire .screen{aspect-ratio:2.6}#d-fire dl div{padding:4px 0}}
+#f-why{margin:0 0 12px;font-weight:600;color:var(--ink);min-height:2.9em}
 #home.on{background:var(--blue);color:var(--bg);opacity:1}
 nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0)}
 nav button{min-height:52px;font-weight:600;color:var(--dim);font-size:15px;border-top:3px solid transparent}
@@ -103,7 +114,7 @@ input{font:700 28px/1 ui-monospace,monospace;letter-spacing:.4em;text-align:cent
  .cams{grid-template-columns:1.35fr 1fr;align-items:start}.cams .pair{grid-template-columns:1fr}.cams .pair .screen{aspect-ratio:1.55}
  #toast{left:auto;width:380px;bottom:100px;position:fixed}
 }
-@media(prefers-reduced-motion:reduce){#stop.holding i{transition:none;transform:none}}
+@media(prefers-reduced-motion:reduce){.hold.holding i{transition:none;transform:none}}
 </style>
 </head>
 <body>
@@ -133,17 +144,18 @@ input{font:700 28px/1 ui-monospace,monospace;letter-spacing:.4em;text-align:cent
      <figure><figcaption><h2>열화상</h2><span id="th-s"></span></figcaption><div class="screen"><canvas id="th"></canvas><p id="th-no">값이 안 옴</p></div></figure>
      <figure><figcaption><h2>레이더</h2><span id="ra-s"></span></figcaption><div class="screen fan"><canvas id="ra"></canvas></div></figure>
     </div></div></section>
-   <section id="v-sense" hidden><div class="pad"><h2>로봇 상태</h2><dl id="s-robot"></dl><h2>센서</h2><dl id="s-sense"></dl></div></section>
+   <section id="v-sense" hidden><div class="pad"><h2>최고 속도</h2><div id="speed" role="group" aria-label="최고 속도"></div><h2>로봇 상태</h2><dl id="s-robot"></dl><h2>센서</h2><dl id="s-sense"></dl></div></section>
    <section id="v-log" hidden><div class="pad"><h2>현장 기록</h2><ol id="log"></ol><p id="log-no">아직 기록이 없습니다.</p></div></section>
   </div>
   <div id="toast" role="status" hidden></div>
  </main>
- <div id="acts"><div id="speed" role="group" aria-label="최고 속도"></div><button id="stop"><i></i><span>비상정지</span></button><button id="home">복귀</button></div>
+ <div id="acts"><button id="stop" class="hold"><i></i><span>비상정지</span></button><button id="home">복귀</button><button id="fire">발사</button></div>
  <nav role="tablist"><button role="tab" data-v="v-map" aria-selected="true">지도</button><button role="tab" data-v="v-cam" aria-selected="false">영상</button><button role="tab" data-v="v-sense" aria-selected="false">상태</button><button role="tab" data-v="v-log" aria-selected="false">기록</button></nav>
 </div>
 <dialog id="d-home"><h2>로봇을 복귀시킬까요?</h2><p id="d-home-t"></p><div class="row"><button class="go" id="h-go">복귀 시작</button><button id="h-set">지금 자리를 복귀 지점으로</button><button id="h-no">취소</button></div></dialog>
-<dialog id="d-pin"><form id="pinf"><h2>조작 PIN</h2><p>보기는 누구나 할 수 있고, 비상정지와 복귀는 PIN을 넣은 폰만 할 수 있습니다.</p><input id="pin" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="조작 PIN"><div id="pinerr" role="alert"></div><div class="row"><button class="go">확인</button><button type="button" id="p-no">취소</button></div></form></dialog>
-<script src="demo.js"></script>
+<dialog id="d-fire"><h2>수동 발사</h2><figure><div class="screen"><canvas id="f-cam" hidden></canvas><img id="f-img" alt="로봇 카메라 영상" hidden><p>영상을 기다리는 중</p></div></figure><dl id="f-aim"></dl><p id="f-why" role="status"></p><div class="row"><button id="f-halt">로봇 멈추기</button><button id="f-go" class="hold"><i></i><span>1초 눌러 발사</span></button><button id="f-no" autofocus>닫기</button></div></dialog>
+<dialog id="d-pin"><form id="pinf"><h2>조작 PIN</h2><p>보기는 누구나 할 수 있고, 조작은 PIN을 넣은 폰만 할 수 있습니다.</p><input id="pin" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="조작 PIN"><div id="pinerr" role="alert"></div><div class="row"><button class="go">확인</button><button type="button" id="p-no">취소</button></div></form></dialog>
+<script src="demo.js?274a9153"></script>
 <script>
 {
 const $=i=>document.getElementById(i),root=document.documentElement,live=root.dataset.src==='robot',wide=matchMedia('(min-width:900px)');
@@ -177,18 +189,35 @@ let toastT;
 function toast(m,bad){const t=$('toast');t.textContent=m;t.className=bad?'bad':'';t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,bad?7000:3000)}
 
 // 비상정지는 한 번 누르면 바로, 해제는 1초 눌러야
-let hold=0,skip=0;const sb=$('stop');
-const letGo=()=>{clearTimeout(hold);hold=0;sb.classList.remove('holding')};
-const press=()=>{if(S?.estop&&!hold){sb.classList.add('holding');hold=setTimeout(()=>{letGo();skip=Date.now();act('release')},1000)}};
-sb.addEventListener('pointerdown',press);
-for(const e of['pointerup','pointercancel','pointerleave','blur'])sb.addEventListener(e,letGo);
-sb.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat)press()});sb.addEventListener('keyup',letGo);
-sb.addEventListener('contextmenu',e=>e.preventDefault());
+function holder(b,can,go){let t=0;
+ const off=()=>{clearTimeout(t);t=0;b.classList.remove('holding')},on=()=>{if(can()&&!t){b.classList.add('holding');t=setTimeout(()=>{off();if(can())go()},1000)}};
+ b.addEventListener('pointerdown',on);for(const e of['pointerup','pointercancel','pointerleave','blur'])b.addEventListener(e,off);
+ b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat)on()});b.addEventListener('keyup',off);
+ b.addEventListener('contextmenu',e=>e.preventDefault())}
+let skip=0;const sb=$('stop');
+holder(sb,()=>S?.estop,()=>{skip=Date.now();act('release')});
 sb.onclick=()=>{if(Date.now()-skip<600)return;if(S?.estop)toast('해제하려면 1초 동안 누르세요.');else act('stop')};
 $('home').onclick=()=>{const p=S?.pose,h=S?.home;$('d-home-t').textContent=p&&h?`복귀 지점까지 직선 ${Math.hypot(p[0]-h[0],p[1]-h[1]).toFixed(1)} m. 하던 일을 멈추고 스스로 돌아갑니다.`:'하던 일을 멈추고 복귀 지점으로 스스로 돌아갑니다.';$('d-home').showModal()};
 $('h-go').onclick=()=>{$('d-home').close();act('home')};
 $('h-set').onclick=()=>{$('d-home').close();act('sethome')};
 $('h-no').onclick=()=>$('d-home').close();
+
+// 발사: PIN 은 창을 열 때 확인한다 — 발사를 누른 뒤에 물으면 그 사이 로봇 앞이 달라진다
+$('fire').onclick=async()=>{
+ if(live){const r=store.get()?await post('login',store.get()):{};if(r.net)return toast(r.msg,true);if(!r.ok&&!await askPin())return}
+ aim();$('d-fire').showModal()};
+$('f-no').onclick=()=>$('d-fire').close();
+$('f-halt').onclick=()=>act('halt');
+const gone=()=>Date.now()-at>2000;
+holder($('f-go'),()=>S&&!gone()&&!S.fire.no,async()=>{$('d-fire').close();const r=await post('fire',store.get());toast(r.msg,!r.ok)}); // 창을 닫아야 비상정지가 눌린다
+function aim(){
+ if(!S)return;const p=S.pose,rel=q=>{const d=Math.hypot(q.x-p[0],q.y-p[1]),a=Math.atan2(q.y-p[1],q.x-p[0])-p[2];return{d,a:Math.atan2(Math.sin(a),Math.cos(a))*180/Math.PI}};
+ const f=p&&S.fires.map(rel).sort((a,b)=>a.d-b.d)[0],w=f&&Math.round(Math.abs(f.a));
+ const near=p&&S.people.map(rel).some(q=>q.d<3&&Math.abs(q.a)<20); // 잠정: 공이 닿을 만한 앞쪽
+ rows($('f-aim'),[['가까운 불',f?`${f.d.toFixed(1)} m`:'찾은 불 없음',null],['로봇 정면에서',f?(w<3?'정면':`${f.a>0?'왼쪽':'오른쪽'} ${w}°`):'모름',f?(w<3?'ok':'warn'):''],['정면에 찾은 사람',!p?'모름':near?'있음, 발사하지 마세요':'없음',!p?'':near?'bad':'ok']]);
+ const no=gone()?'로봇과 연결이 끊겼습니다.':S.fire.no;
+ $('f-go').disabled=!!no;$('f-halt').hidden=!S.fire.moving;$('f-why').textContent=no||'로봇이 향한 쪽으로 그대로 나갑니다. 영상을 보고 누르세요.';
+}
 
 // 최고 속도: 단 이름은 셋일 때만, 아니면 숫자만
 function speeds(){const st=S.speed_steps||[],el=$('speed');
@@ -220,6 +249,7 @@ function render(){
  const low=S.fault&3;$('c-bat').className='dot '+(S.battery==null?'':low?'bad':'ok');$('c-bat').textContent=S.battery==null?'배터리 모름':S.battery.toFixed(1)+' V';
  sb.classList.toggle('held',!!e);sb.lastElementChild.textContent=e?'길게 눌러 해제':'비상정지';
  const h=$('home');h.disabled=!!e||S.ret==='going';h.classList.toggle('on',S.ret==='going');h.textContent=S.ret==='going'?'복귀 중':'복귀';
+ const fb=$('fire');fb.disabled=!!e||S.fire.on;fb.classList.toggle('on',S.fire.on);fb.textContent=S.fire.on?'발사 중':'발사';if($('d-fire').open&&!$('f-go').classList.contains('holding'))aim();
  $('f-person').lastElementChild.textContent=`사람 ${S.people.length}명`;$('f-fire').lastElementChild.textContent=`불 ${S.fires.length}곳`;
  if(!$('v-sense').hidden){
   const a=S.age,s=(v,ok,extra='')=>v==null?['안 옴','bad']:v>2?[`${Math.round(v)}초째 끊김`,'bad']:[extra||'정상',ok??'ok'];
@@ -264,10 +294,10 @@ function radar(){
 // 카메라: 볼 때만 가져온다
 let camBusy=0,camAt=0;
 setInterval(async()=>{
- if($('v-cam').hidden||document.hidden){camAt=0;return}if(camBusy)return;camAt||=Date.now();
- if(!live){$('cam').hidden=false;$('cam-no').hidden=true;$('cam-s').textContent='가상 영상';demo.camera($('cam'));return}
- camBusy=1;try{const r=await fetch('/api/camera.jpg',{signal:AbortSignal.timeout?.(3000)});if(!r.ok)throw 0;const b=URL.createObjectURL(await r.blob()),i=$('camimg');const o=i.src;i.src=b;await i.decode().catch(()=>{});if(o)URL.revokeObjectURL(o);i.hidden=false;$('cam-no').hidden=true}
- catch{$('camimg').hidden=true;$('cam-no').hidden=false;$('cam-no').textContent=Date.now()-camAt<6000?'영상을 기다리는 중':'카메라 영상이 안 옵니다'}camBusy=0},live?330:120);
+ const fo=$('d-fire').open;if($('v-cam').hidden&&!fo||document.hidden){camAt=0;return}if(camBusy)return;camAt||=Date.now();
+ if(!live){$('cam').hidden=false;$('cam-no').hidden=true;$('cam-s').textContent='가상 영상';demo.camera($('cam'));if(fo){$('f-cam').hidden=false;demo.camera($('f-cam'))}return}
+ camBusy=1;try{const r=await fetch('/api/camera.jpg',{signal:AbortSignal.timeout?.(3000)});if(!r.ok)throw 0;const b=URL.createObjectURL(await r.blob()),i=$('camimg');const o=i.src;i.src=$('f-img').src=b;await i.decode().catch(()=>{});$('f-img').hidden=false;if(o)URL.revokeObjectURL(o);i.hidden=false;$('cam-no').hidden=true}
+ catch{$('camimg').hidden=$('f-img').hidden=true;$('cam-no').hidden=false;$('cam-no').textContent=Date.now()-camAt<6000?'영상을 기다리는 중':'카메라 영상이 안 옵니다'}camBusy=0},live?330:120);
 
 // ---- 평면도
 let V={x:0,y:0,s:60},follow='fit';const mc=$('map');
