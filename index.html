@@ -30,12 +30,19 @@ p{margin:0}
 #chips{display:flex;gap:12px;font-size:14px;font-weight:600;padding-top:7px;white-space:nowrap}
 .dot::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c,var(--dim));margin-right:6px}
 .ok{--c:var(--ok)}.warn{--c:var(--warn)}.bad{--c:var(--fire)}
+#modes{grid-column:1/-1;list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+#modes li{display:grid;justify-items:center;gap:1px;padding:5px 0 4px;border-radius:10px;color:var(--dim);font-size:13px;font-weight:600;background:var(--pane)}
+#modes svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#modes li.on{background:var(--m);color:#fff;font-weight:800}
+#modes li.on svg{animation:beat 1.6s ease-in-out infinite}
+@keyframes beat{50%{transform:scale(1.18)}}
+.stopped #modes li{background:#ffffff26;color:#ffffffb0}
 #top.stopped{background:var(--fire);color:#fff}#top.stopped #detail{color:#fff}#top.stopped .dot{--c:#fff}
 main{position:relative;overflow:hidden}
 main>section{position:absolute;inset:0;overflow:auto;background:var(--bg)}
 #v-map{overflow:hidden;background:var(--unk)}
 #map{display:block;width:100%;height:100%;touch-action:none}
-.stale #map,.stale #v-cam,.stale #v-sense{opacity:.45}
+.stale #map,.stale #v-cam,.stale #v-sense,.stale #v-man{opacity:.45}
 #found{position:absolute;left:12px;top:12px;display:flex;gap:8px}
 #found button{background:var(--bg);border-radius:10px;padding:6px 14px;font-weight:700;display:flex;gap:8px;align-items:center;box-shadow:0 1px 4px #0003}
 #found svg{width:22px;height:22px}
@@ -61,10 +68,10 @@ ol li{display:grid;grid-template-columns:5.2em 1fr;gap:8px;padding:11px 0;border
 ol time{color:var(--dim);font-variant-numeric:tabular-nums;font-size:15px}
 li.fire b,li.stop b{color:light-dark(#c01c33,#ff7d8e)}li.person b{color:var(--blue)}li.warn b{color:var(--warn)}
 li b{font-weight:600}
-#acts{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:10px;padding:10px 16px;border-top:1px solid var(--line);background:var(--bg)}
+#acts{display:grid;grid-template-columns:1.6fr 1fr;gap:10px;padding:10px 16px;border-top:1px solid var(--line);background:var(--bg)}
 #acts button{min-height:62px;border-radius:14px;font-weight:800;font-size:20px;position:relative;overflow:hidden}
 #speed{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--pane);border-radius:12px;padding:3px}
-#speed button{min-height:52px;border-radius:10px;font-size:15px;font-weight:600;color:var(--dim)}
+#speed button{grid-area:auto;min-height:52px;border-radius:10px;font-size:15px;font-weight:600;color:var(--dim);background:none}
 #speed button[aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:800;box-shadow:0 1px 3px #0004}
 #stop{background:var(--fire);color:#fff}
 #stop:active{background:#a81529}
@@ -75,10 +82,19 @@ li b{font-weight:600}
 #f-go i{background:#8f1023}
 .hold.holding i{transform:scaleX(1);transition:transform 1s linear}
 .hold span{position:relative}
-#home,#fire{background:var(--pane);border:2px solid var(--line)!important}
-#fire{color:light-dark(#c01c33,#ff7d8e)}
-#home:disabled,#fire:disabled,#f-go:disabled{opacity:.45}
-#fire.on{background:var(--fire);color:#fff;opacity:1}
+#home{background:var(--pane);border:2px solid var(--line)!important}
+#home:disabled,.ctl button:disabled,#f-go:disabled{opacity:.45}
+#v-man .pad{gap:0}
+#m-no{background:var(--pane);border-radius:12px;padding:12px 14px;font-weight:600;margin-bottom:4px}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) 138px;gap:2px 14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.ctl:last-child{border:0}
+.ctl p,#m-no,#toast,#lost,dialog p{word-break:keep-all}
+.ctl p{color:var(--dim);font-size:15px;grid-column:1}
+.ctl button{grid-column:2;grid-row:1/3;min-height:58px;border-radius:14px;font-weight:800;font-size:17px;padding:0 6px;background:var(--m,#2369b8);color:#fff}
+.ctl button.on{background:var(--ink);color:var(--bg);opacity:1}
+.ctl .sub{grid-row:3;min-height:48px;margin-top:8px;font-size:15px;background:var(--pane);color:var(--ink);border:2px solid var(--line)}
+.wide>*{grid-column:1/-1!important}.wide #speed{margin-top:8px}
+#fire{--m:var(--fire)}
 #f-go{background:var(--fire);color:#fff;min-height:62px;user-select:none;-webkit-user-select:none;touch-action:none}
 #d-fire figure{margin-top:10px}#d-fire .screen{aspect-ratio:16/9}#d-fire .screen>*{object-fit:cover}
 #d-fire .screen>:not([hidden])~p{display:none}
@@ -86,7 +102,7 @@ li b{font-weight:600}
 @media(max-height:700px){#d-fire{padding:14px 18px}#d-fire .screen{aspect-ratio:2.6}#d-fire dl div{padding:4px 0}}
 #f-why{margin:0 0 12px;font-weight:600;color:var(--ink);min-height:2.9em}
 #home.on{background:var(--blue);color:var(--bg);opacity:1}
-nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0)}
+nav{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0)}
 nav button{min-height:52px;font-weight:600;color:var(--dim);font-size:15px;border-top:3px solid transparent}
 nav button[aria-selected=true]{color:var(--ink);border-top-color:var(--ink)}
 dialog{border:0;border-radius:18px;background:var(--bg);color:var(--ink);padding:22px;width:min(400px,calc(100vw - 32px))}
@@ -114,7 +130,7 @@ input{font:700 28px/1 ui-monospace,monospace;letter-spacing:.4em;text-align:cent
  .cams{grid-template-columns:1.35fr 1fr;align-items:start}.cams .pair{grid-template-columns:1fr}.cams .pair .screen{aspect-ratio:1.55}
  #toast{left:auto;width:380px;bottom:100px;position:fixed}
 }
-@media(prefers-reduced-motion:reduce){.hold.holding i{transition:none;transform:none}}
+@media(prefers-reduced-motion:reduce){#modes li.on svg{animation:none}.hold.holding i{transition:none;transform:none}}
 </style>
 </head>
 <body>
@@ -127,6 +143,7 @@ input{font:700 28px/1 ui-monospace,monospace;letter-spacing:.4em;text-align:cent
   <div id="mode" aria-live="polite">연결 중</div>
   <div id="chips"><span id="c-link" class="dot">연결</span><span id="c-bat" class="dot">배터리</span></div>
   <div id="detail"></div>
+  <ul id="modes" aria-hidden="true"></ul>
  </header>
  <main id="views">
   <section id="v-map">
@@ -144,18 +161,26 @@ input{font:700 28px/1 ui-monospace,monospace;letter-spacing:.4em;text-align:cent
      <figure><figcaption><h2>열화상</h2><span id="th-s"></span></figcaption><div class="screen"><canvas id="th"></canvas><p id="th-no">값이 안 옴</p></div></figure>
      <figure><figcaption><h2>레이더</h2><span id="ra-s"></span></figcaption><div class="screen fan"><canvas id="ra"></canvas></div></figure>
     </div></div></section>
-   <section id="v-sense" hidden><div class="pad"><h2>최고 속도</h2><div id="speed" role="group" aria-label="최고 속도"></div><h2>로봇 상태</h2><dl id="s-robot"></dl><h2>센서</h2><dl id="s-sense"></dl></div></section>
+   <section id="v-man" hidden><div class="pad">
+    <p id="m-no" role="status" hidden></p>
+    <div class="ctl"><h2>탐사</h2><p id="m-ex-t"></p><button id="m-ex"></button></div>
+    <div class="ctl"><h2>연기 속 수색</h2><p id="m-se-t"></p><button id="m-se"></button><button id="m-off" class="sub" hidden>연기 모드 끄기</button></div>
+    <div class="ctl"><h2>대피 방송</h2><p id="m-sp-t"></p><button id="m-sp"></button></div>
+    <div class="ctl"><h2>수동 발사</h2><p id="m-fi-t"></p><button id="fire">발사 준비</button></div>
+    <div class="ctl wide"><h2>최고 속도</h2><p id="m-v-t"></p><div id="speed" role="group" aria-label="최고 속도"></div></div>
+   </div></section>
+   <section id="v-sense" hidden><div class="pad"><h2>로봇 상태</h2><dl id="s-robot"></dl><h2>센서</h2><dl id="s-sense"></dl></div></section>
    <section id="v-log" hidden><div class="pad"><h2>현장 기록</h2><ol id="log"></ol><p id="log-no">아직 기록이 없습니다.</p></div></section>
   </div>
   <div id="toast" role="status" hidden></div>
  </main>
- <div id="acts"><button id="stop" class="hold"><i></i><span>비상정지</span></button><button id="home">복귀</button><button id="fire">발사</button></div>
- <nav role="tablist"><button role="tab" data-v="v-map" aria-selected="true">지도</button><button role="tab" data-v="v-cam" aria-selected="false">영상</button><button role="tab" data-v="v-sense" aria-selected="false">상태</button><button role="tab" data-v="v-log" aria-selected="false">기록</button></nav>
+ <div id="acts"><button id="stop" class="hold"><i></i><span>비상정지</span></button><button id="home">복귀</button></div>
+ <nav role="tablist"><button role="tab" data-v="v-map" aria-selected="true">지도</button><button role="tab" data-v="v-cam" aria-selected="false">영상</button><button role="tab" data-v="v-man" aria-selected="false">수동</button><button role="tab" data-v="v-sense" aria-selected="false">상태</button><button role="tab" data-v="v-log" aria-selected="false">기록</button></nav>
 </div>
 <dialog id="d-home"><h2>로봇을 복귀시킬까요?</h2><p id="d-home-t"></p><div class="row"><button class="go" id="h-go">복귀 시작</button><button id="h-set">지금 자리를 복귀 지점으로</button><button id="h-no">취소</button></div></dialog>
 <dialog id="d-fire"><h2>수동 발사</h2><figure><div class="screen"><canvas id="f-cam" hidden></canvas><img id="f-img" alt="로봇 카메라 영상" hidden><p>영상을 기다리는 중</p></div></figure><dl id="f-aim"></dl><p id="f-why" role="status"></p><div class="row"><button id="f-halt">로봇 멈추기</button><button id="f-go" class="hold"><i></i><span>1초 눌러 발사</span></button><button id="f-no" autofocus>닫기</button></div></dialog>
 <dialog id="d-pin"><form id="pinf"><h2>조작 PIN</h2><p>보기는 누구나 할 수 있고, 조작은 PIN을 넣은 폰만 할 수 있습니다.</p><input id="pin" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="조작 PIN"><div id="pinerr" role="alert"></div><div class="row"><button class="go">확인</button><button type="button" id="p-no">취소</button></div></form></dialog>
-<script src="demo.js?274a9153"></script>
+<script src="demo.js?778f26f1"></script>
 <script>
 {
 const $=i=>document.getElementById(i),root=document.documentElement,live=root.dataset.src==='robot',wide=matchMedia('(min-width:900px)');
@@ -225,9 +250,29 @@ function speeds(){const st=S.speed_steps||[],el=$('speed');
  [...el.children].forEach((b,i)=>b.setAttribute('aria-pressed',S.speed===st[i]))}
 
 // ---- 화면 바꾸기
-function views(){for(const id of['v-map','v-cam','v-sense','v-log'])$(id).hidden=!wide.matches&&id!==tab;$('side').hidden=!wide.matches&&tab==='v-map';for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.v===tab);render();fit()}
+function views(){for(const id of['v-map','v-cam','v-man','v-sense','v-log'])$(id).hidden=!wide.matches&&id!==tab;$('side').hidden=!wide.matches&&tab==='v-map';for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.v===tab);render();fit()}
 for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{tab=b.dataset.v;views()};
 wide.addEventListener('change',views);
+
+// ---- 수동
+for(const[id,k]of[['m-ex','explore'],['m-se','search'],['m-sp','speaker']])$(id).onclick=()=>act(k,{on:!S.man[k].on});
+$('m-off').onclick=()=>act('smoke_off');
+function manual(){
+ speeds();
+ const{explore:x,search:q,speaker:p}=S.man,all=x.no===q.no?x.no:null,set=(id,on,a,b,no)=>{const e=$(id);e.textContent=on?b:a;e.classList.toggle('on',on);e.disabled=!on&&!!no};
+ $('m-no').hidden=!all;$('m-no').textContent=all||'';
+ set('m-ex',x.on,'탐사 시작','일시정지',x.no);set('m-se',q.on,'수색 시작','일시정지',q.no);set('m-sp',p.on,'방송 켜기','방송 끄기',p.no);
+ $('m-ex-t').textContent=x.on?'지도를 만들며 이동하고 있습니다':x.no&&!all?x.no:'로봇이 스스로 돌며 지도를 만듭니다';
+ $('m-se-t').textContent=q.on?S.detail:q.no&&!all?q.no:S.smoke?'연기 모드로 서 있습니다. 시작하면 처음부터 훑습니다':'연기 모드를 켜고 사람을 찾습니다';
+ $('m-off').hidden=!S.smoke||q.on;$('m-off').disabled=!!q.no;
+ $('m-sp-t').textContent=p.on?'사이렌과 대피 안내가 나오고 있습니다':p.no||'사이렌과 대피 안내를 끌 때까지 냅니다';
+ const f=$('fire');f.disabled=!!S.estop||S.fire.on;f.classList.toggle('on',S.fire.on);f.textContent=S.fire.on?'발사 중':'발사 준비';
+ $('m-fi-t').textContent=S.fire.on?S.detail:S.fire.no&&S.fire.no!==all?S.fire.no:'영상을 확인한 뒤 1초 눌러 쏩니다';
+ $('m-v-t').textContent=S.speed==null?'지금은 로봇 설정 그대로입니다':S.speed_miss.length?`${S.speed_miss.join(', ')}에는 아직 적용되지 않았습니다`:'탐사, 주행, 연기 모드에 함께 적용됩니다';
+}
+// 모드 띠: 지금 하는 것만 색으로 찬다. 글은 위 #mode 가 읽어 주므로 화면 낭독에서는 뺌
+const MODES=[['idle','대기','light-dark(#4a5568,#66748a)','<circle cx="12" cy="12" r="8"/><path d="M10 9v6M14 9v6"/>'],['explore','탐사','#2369b8','<path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14"/>'],['patrol','순찰','#0f7a7a','<path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5"/>'],['search','수색','#7a36b5','<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/><path d="M7.500 13c.3-2 5.700-2 6 0"/><circle cx="10.500" cy="8.500" r="1.500"/>'],['fire','진압','#d7263d','<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 3-6 1 2 2 2 2 2 1-2 1-5 1-7z"/>'],['home','복귀','#1a8549','<path d="M3 11l9-8 9 8M6 9v11h12V9M10 20v-6h4v6"/>']];
+$('modes').innerHTML=MODES.map(m=>`<li data-k="${m[0]}" style="--m:${m[2]}"><svg viewBox="0 0 24 24">${m[3]}</svg>${m[1]}</li>`).join('');
 
 // ---- 글 상태
 const fmt=(v,d=1)=>v==null?'모름':v.toFixed(d);
@@ -240,7 +285,6 @@ function render(){
  $('app').classList.toggle('stale',gone);
  $('lost').hidden=!gone;
  if(gone)$('lost').textContent=`로봇과 연결이 끊겼습니다. ${Math.round(old)}초 전 화면입니다. 급하면 리모컨 SWB를 내려 멈추세요.`;
- speeds();
  const e=S.estop;
  $('top').classList.toggle('stopped',!!e);
  $('mode').textContent=e?'비상정지':S.mode;
@@ -249,7 +293,9 @@ function render(){
  const low=S.fault&3;$('c-bat').className='dot '+(S.battery==null?'':low?'bad':'ok');$('c-bat').textContent=S.battery==null?'배터리 모름':S.battery.toFixed(1)+' V';
  sb.classList.toggle('held',!!e);sb.lastElementChild.textContent=e?'길게 눌러 해제':'비상정지';
  const h=$('home');h.disabled=!!e||S.ret==='going';h.classList.toggle('on',S.ret==='going');h.textContent=S.ret==='going'?'복귀 중':'복귀';
- const fb=$('fire');fb.disabled=!!e||S.fire.on;fb.classList.toggle('on',S.fire.on);fb.textContent=S.fire.on?'발사 중':'발사';if($('d-fire').open&&!$('f-go').classList.contains('holding'))aim();
+ for(const l of $('modes').children)l.classList.toggle('on',!gone&&l.dataset.k===S.mode_key);
+ if(!$('v-man').hidden)manual();
+ if($('d-fire').open&&!$('f-go').classList.contains('holding'))aim();
  $('f-person').lastElementChild.textContent=`사람 ${S.people.length}명`;$('f-fire').lastElementChild.textContent=`불 ${S.fires.length}곳`;
  if(!$('v-sense').hidden){
   const a=S.age,s=(v,ok,extra='')=>v==null?['안 옴','bad']:v>2?[`${Math.round(v)}초째 끊김`,'bad']:[extra||'정상',ok??'ok'];

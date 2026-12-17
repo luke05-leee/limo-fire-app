@@ -25,7 +25,7 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),rnd=s=>(Math.random()-.5)*s;
 let Z,known,rev=0,emitS,emitM,evN=0,first=true;
 function reset(){
  known=new Uint8Array(N).fill(2);
- Z={p:[0,0,Math.PI/2],v:0,w:0,t:0,step:'explore',k:0,path:null,wait:0,smoke:0,smokeOn:false,spin:0,fires:[],people:[],ev:[],estop:0,ret:'none',speaker:0,shot:0,ball:0,home:HOME,saved:null,reset:true,top:Z?.top||.4};
+ Z={p:[0,0,Math.PI/2],v:0,w:0,t:0,step:'explore',k:0,path:null,wait:0,smoke:0,smokeOn:false,act:false,spin:0,fires:[],people:[],ev:[],estop:0,ret:'none',speaker:0,shot:0,ball:0,home:HOME,saved:null,reset:true,top:Z?.top||.4};
  say('info','로봇이 들어감, 탐사 시작');
 }
 const say=(k,s)=>{Z.ev.unshift({n:++evN,t:Date.now(),k,s});Z.ev.length=Math.min(Z.ev.length,40)};
@@ -39,21 +39,22 @@ function drive(dt){ // 길을 따라감. 다 가면 true
 }
 function find(){
  for(const q of PEOPLE)if(!Z.people.includes(q)&&Math.hypot(q[0]-Z.p[0],q[1]-Z.p[1])<1.25&&sees(Z.p,q)){Z.people.push(q);say('person',`사람 발견, 모두 ${Z.people.length}명`)}
+ if(!Z.fires.length&&Math.hypot(FIRE[0]-Z.p[0],FIRE[1]-Z.p[1])<1.5&&sees(Z.p,FIRE)){Z.fires=[FIRE];Z.speaker=Math.max(Z.speaker,16);say('fire','불 발견, 모두 1곳')}
 }
 function tick(dt){
  Z.t+=dt;if(Z.ball&&(Z.ball+=dt)>.9)Z.ball=0;if(Z.estop){Z.estop+=dt;Z.v*=.55;Z.w*=.55;if(Math.abs(Z.v)<.01)Z.v=0;if(Math.abs(Z.w)<.02)Z.w=0}
  else if(Z.shot){Z.v=Z.w=0;Z.shot+=dt;if(Z.shot>4&&!Z.ball&&Z.shot-dt<=4)Z.ball=.001;if(Z.shot>4.5){Z.shot=0;say('fire','발사 끝 (맞았는지는 영상으로 확인)')}}
  else if(Z.ret==='going'){if(Z.wait>0){Z.wait-=dt;Z.v=Z.w=0}else if(!Z.path)goal(Z.home);else if(drive(dt)){Z.ret='arrived';Z.step='rest';Z.wait=20;say('info','복귀 지점 도착')}}
  else switch(Z.step){
-  case'explore':if(!Z.path)goal(TOUR[Z.k]);if(drive(dt)&&++Z.k>=TOUR.length){Z.step='fire';Z.wait=5;Z.fires=[FIRE];Z.speaker=16;say('fire','불 발견, 모두 1곳');say('info','대피 안내 방송 시작')}break;
-  case'fire':{const e=wrap(Math.atan2(FIRE[1]-Z.p[1],FIRE[0]-Z.p[0])-Z.p[2]);Z.w=Math.max(-.9,Math.min(.9,e*2));Z.v=0;if((Z.wait-=dt)<3)Z.smokeOn=true;if(Z.wait<0){Z.step='spin';Z.spin=0;say('info','연기 모드 켜짐')}break}
+  case'explore':if(!Z.path)goal(TOUR[Z.k]);if(drive(dt)&&++Z.k>=TOUR.length){Z.k=0;Z.step='fire';Z.wait=5;if(!Z.fires.length){Z.fires=[FIRE];say('fire','불 발견, 모두 1곳')}Z.speaker=Math.max(Z.speaker,16);say('info','대피 안내 방송 시작')}break;
+  case'fire':{const e=wrap(Math.atan2(FIRE[1]-Z.p[1],FIRE[0]-Z.p[0])-Z.p[2]);Z.w=Math.max(-.9,Math.min(.9,e*2));Z.v=0;if((Z.wait-=dt)<3)Z.smokeOn=true;if(Z.wait<0){Z.step='spin';Z.act=true;Z.spin=0;say('info','연기 모드 켜짐')}break}
   case'spin':Z.w=1.1;Z.v=0;Z.spin+=1.1*dt;if(Z.spin>Math.PI*2){Z.w=0;Z.step='sweep';Z.k=0}break;
   case'sweep':find();if(Z.wait>0){Z.wait-=dt;Z.v=Z.w=0;break}if(!Z.path)goal(SWEEP[Z.k]);if(drive(dt)){Z.wait=2.5;if(++Z.k>=SWEEP.length){Z.step='rest';Z.wait=45;say('info',`수색 끝, 사람 ${Z.people.length}명, 불 1곳`)}}break;
   case'rest':Z.v=Z.w=0;if((Z.wait-=dt)<0)reset();break;
   case'idle':Z.v=Z.w=0;if((Z.wait-=dt)<0){Z.step=Z.saved;Z.wait=0;say('info','하던 일을 이어서 함')}break;
  }
  if(Z.speaker>0)Z.speaker-=dt;
- if(Z.smokeOn)Z.smoke=Math.min(1,Z.smoke+dt/6);
+ Z.smoke=Z.smokeOn?Math.min(1,Z.smoke+dt/6):Math.max(0,Z.smoke-dt/4);
  Z.p[2]=wrap(Z.p[2]+Z.w*dt);Z.p[0]+=Z.v*Math.cos(Z.p[2])*dt;Z.p[1]+=Z.v*Math.sin(Z.p[2])*dt;
 }
 function scan(){
@@ -78,15 +79,17 @@ function state(){
  const p=Z.p,[sc]=lastScan,rad=[...PEOPLE].filter(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<3&&Math.abs(wrap(Math.atan2(q[1]-p[1],q[0]-p[0])-p[2]))<Math.PI/3&&sees(p,q)).map(q=>[q[0]+rnd(.08),q[1]+rnd(.08)]);
  const rel=rad.map(q=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]),b=Math.atan2(q[1]-p[1],q[0]-p[0])-p[2];return[d*Math.cos(b),d*Math.sin(b)]});
  const left=Z.path?Z.path.reduce((s,q,i,a)=>s+(i?Math.hypot(q[0]-a[i-1][0],q[1]-a[i-1][1]):Math.hypot(q[0]-p[0],q[1]-p[1])),0):0;
- const on=Z.step==='spin'||Z.step==='sweep'||(Z.smokeOn&&Z.step!=='fire'),still=Z.v===0&&Z.w===0;
- const[mode,detail]=Z.estop?['비상정지','']:Z.shot?['발사',Z.shot>4?'공을 쏘는 중':'공을 장전하는 중. 비상정지를 누르면 취소됩니다']:Z.ret==='going'?['복귀',Z.path?`복귀 지점까지 ${left.toFixed(1)} m`:'다른 작업을 멈추는 중']:{explore:['탐사','지도를 만들며 이동하는 중'],fire:['화재 발견','대피 안내 방송을 하고 연기 모드로 바꾸는 중'],spin:['연기 모드','제자리에서 돌며 위치를 찾는 중'],sweep:['연기 속 수색',`경유지 ${Math.min(Z.k+1,SWEEP.length)}/${SWEEP.length}, ${Z.wait>0?'멈춰서 살펴보는 중':'이동하는 중'}`],rest:['대기',Z.ret==='arrived'?'복귀 지점에 도착했습니다':`수색 끝, 사람 ${Z.people.length}명을 찾았습니다`],idle:['대기','잠시 뒤 시연을 이어 갑니다']}[Z.step];
+ const on=Z.act,still=Z.v===0&&Z.w===0;
+ const[mode,detail]=Z.estop?['비상정지','']:Z.shot?['발사',Z.shot>4?'공을 쏘는 중':'공을 장전하는 중. 비상정지를 누르면 취소됩니다']:Z.ret==='going'?['복귀',Z.path?`복귀 지점까지 ${left.toFixed(1)} m`:'다른 작업을 멈추는 중']:{explore:['탐사','지도를 만들며 이동하는 중'],fire:['화재 발견','대피 안내 방송을 하고 연기 모드로 바꾸는 중'],spin:['연기 모드','제자리에서 돌며 위치를 찾는 중'],sweep:['연기 속 수색',`경유지 ${Math.min(Z.k+1,SWEEP.length)}/${SWEEP.length}, ${Z.wait>0?'멈춰서 살펴보는 중':'이동하는 중'}`],rest:[on&&Z.ret!=='arrived'?'연기 모드':'대기',Z.ret==='arrived'?'복귀 지점에 도착했습니다':`수색 끝, 사람 ${Z.people.length}명을 찾았습니다`],idle:[on?'연기 모드':'대기','멈춰서 명령을 기다립니다']}[Z.step];
+ const key=Z.estop?'stop':Z.shot?'fire':Z.ret==='going'?'home':{대기:'idle',탐사:'explore','화재 발견':'fire'}[mode]||'search',common=noStart();
  const sonar=[.35,-.35].map(a=>{const d=ray(p[0],p[1],p[2]+a,4);return d<3?d:null}),xy=q=>({x:q[0],y:q[1]}),a=()=>.05+Math.random()*.1;
- const r={pose:[...p],pose_age:.02,pose_by:on?'초음파·바퀴':'라이다',pose_unsure:false,vel:[Z.v,Z.w],mode,detail,auto:true,battery:11.9-Z.t*.0006,fault:0,chassis_age:.02,smoke:on,mission:!Z.estop&&Z.ret==='none',speaker:Z.speaker>0&&!Z.estop,
+ const r={pose:[...p],pose_age:.02,pose_by:on?'초음파·바퀴':'라이다',pose_unsure:false,vel:[Z.v,Z.w],mode,detail,auto:true,battery:11.9-Z.t*.0006,fault:0,chassis_age:.02,smoke:on,mission:!Z.estop&&Z.ret==='none',speaker:Z.speaker>0,mode_key:key,man:{explore:{on:Z.step==='explore'&&!Z.estop&&Z.ret!=='going',no:common||(on?'연기 모드에서는 탐사할 수 없습니다. 탐사는 라이다로 장애물을 피합니다.':null)},search:{on:['spin','sweep'].includes(Z.step)&&!Z.estop&&Z.ret!=='going',no:common},speaker:{on:Z.speaker>0,no:null}},
   scan:sc,path:Z.path&&!Z.estop?[p.slice(0,2),...Z.path]:null,people:Z.people.map(xy),fires:Z.fires.map(xy),things:[],radar:rel,radar_map:rad,sonar,thermal:thermal(),
   age:{lidar:a(),camera:a(),thermal:a(),radar:a(),sonar:a(),wheel:.02},home:Z.home,speed:Z.top,speed_steps:[.2,.4,.7],speed_miss:[],estop:Z.estop?{for:Z.estop,still:still&&Z.estop>.4}:null,fire:{on:!!Z.shot,no:noFire(),moving:moving()&&!turning()},ret:Z.ret,ret_msg:'',events:Z.ev,reset:Z.reset};
  Z.reset=false;return r;
 }
 // 거절하는 까닭은 로봇 쪽(robot.rs fire_refusal)과 같게
+const noStart=()=>Z.estop?'비상정지가 걸려 있습니다. 먼저 정지를 해제하세요.':Z.shot?'발사하는 중입니다. 끝난 뒤 다시 누르세요.':turning()?'위치를 찾는 중입니다. 끝날 때까지 기다리세요.':null;
 const turning=()=>Z.step==='spin'&&Z.ret!=='going';
 const moving=()=>!Z.estop&&(Z.ret==='going'||['explore','spin','sweep'].includes(Z.step));
 const noFire=()=>Z.estop?'비상정지가 걸려 있습니다. 먼저 정지를 해제하세요.':Z.shot?'이미 발사하는 중입니다.':turning()?'위치를 찾느라 도는 중입니다. 끝날 때까지 기다리세요.':moving()||Math.abs(Z.v)>.02||Math.abs(Z.w)>.05?'로봇이 움직이는 중입니다. 먼저 로봇을 멈추세요.':null;
@@ -122,10 +125,21 @@ return{camera,
   run();setInterval(run,50)},
  async cmd(c,o){await new Promise(r=>setTimeout(r,120));
   if(c==='stop'){if(!Z.estop){if(Z.shot){Z.shot=0;say('warn','발사 취소됨. 공이 장전돼 있을 수 있음')}Z.estop=.001;if(Z.ret!=='going')Z.saved??=null;if(!['rest','idle'].includes(Z.step))Z.saved=Z.step;Z.ret='none';Z.path=null;say('stop','비상정지')}return{ok:true,msg:'비상정지를 걸었습니다.'}}
-  if(c==='release'){Z.estop=0;if(Z.saved){Z.step='idle';Z.wait=15}else{Z.step='rest';Z.wait=25}say('info','비상정지 해제, 로봇은 제자리에서 기다림');return{ok:true,msg:'해제했습니다. 로봇은 제자리에서 기다립니다.'}}
-  if(c==='halt'){if(turning())return{ok:false,msg:'위치를 찾는 중입니다. 끝난 뒤 다시 누르세요.'};if(!['rest','idle'].includes(Z.step))Z.saved=Z.step;Z.ret='none';Z.path=null;Z.v=Z.w=0;Z.step=Z.saved?'idle':'rest';Z.wait=25;say('info','하던 일을 멈춤');return{ok:true,msg:'하던 일을 멈췄습니다.'}}
+  if(c==='release'){Z.estop=0;if(Z.saved){Z.step='idle';Z.wait=60}else{Z.step='rest';Z.wait=25}say('info','비상정지 해제, 로봇은 제자리에서 기다림');return{ok:true,msg:'해제했습니다. 로봇은 제자리에서 기다립니다.'}}
+  if(c==='halt'){if(turning())return{ok:false,msg:'위치를 찾는 중입니다. 끝난 뒤 다시 누르세요.'};if(!['rest','idle'].includes(Z.step))Z.saved=Z.step;Z.ret='none';Z.path=null;Z.v=Z.w=0;Z.step=Z.saved?'idle':'rest';Z.wait=60;say('info','하던 일을 멈춤');return{ok:true,msg:'하던 일을 멈췄습니다.'}}
   if(c==='fire'){const no=noFire();if(no)return{ok:false,msg:no};Z.shot=.001;say('fire','수동 발사');return{ok:true,msg:'장전한 뒤 발사합니다. 취소하려면 비상정지를 누르세요.'}}
   if(c==='home'){if(Z.estop)return{ok:false,msg:'비상정지가 걸려 있습니다. 먼저 정지를 해제하세요.'};if(Z.shot)return{ok:false,msg:'발사하는 중입니다. 끝난 뒤 다시 누르세요.'};Z.ret='going';Z.path=null;Z.wait=1;Z.saved=null;say('info','복귀 시작');return{ok:true,msg:'복귀를 시작합니다.'}}
+  if(c==='speaker'){Z.speaker=o.on?1e9:0;say('info',o.on?'대피 안내 방송 시작':'대피 안내 방송 끔');return{ok:true,msg:o.on?'대피 방송을 켰습니다.':'대피 방송을 껐습니다.'}}
+  if(['explore','search','smoke_off'].includes(c)){
+   const pause=w=>{Z.saved=Z.step;Z.step='idle';Z.wait=60;Z.path=null;say('info',w+' 일시정지')};
+   if(c==='explore'&&!o.on){if(Z.step==='explore')pause('탐사');return{ok:true,msg:'탐사를 일시정지했습니다.'}}
+   if(c==='search'&&!o.on){if(turning())return{ok:false,msg:'위치를 찾는 중입니다. 급하면 비상정지를 누르세요.'};if(Z.step==='sweep')pause('수색');return{ok:true,msg:'수색을 일시정지했습니다. 다시 시작하면 처음부터 훑습니다.'}}
+   const no=noStart()||(c==='explore'&&Z.act?'연기 모드에서는 탐사할 수 없습니다. 탐사는 라이다로 장애물을 피합니다.':null);if(no)return{ok:false,msg:no};
+   if(c==='smoke_off'){Z.act=Z.smokeOn=false;say('info','연기 모드 꺼짐');if(Z.step!=='rest')Z.saved='explore';Z.k=0;return{ok:true,msg:'연기 모드를 껐습니다.'}}
+   Z.ret='none';Z.path=null;Z.saved=null;Z.wait=0;
+   if(c==='explore'){if(Z.k>=TOUR.length)Z.k=0;Z.step='explore';say('info','앱에서 탐사 시작');return{ok:true,msg:'탐사를 시작합니다.'}}
+   Z.k=0;say('info','앱에서 수색 시작');if(Z.act)Z.step='sweep';else{Z.act=Z.smokeOn=true;Z.step='spin';Z.spin=0;say('info','연기 모드 켜짐')}
+   return{ok:true,msg:Z.step==='sweep'?'수색을 시작합니다.':'수색을 준비합니다. 제자리에서 한 바퀴 돕니다.'}}
   if(c==='speed'){Z.top=[.2,.4,.7][o.step];say('info',`최고 속도 ${Z.top} m/s`);return{ok:true,msg:`최고 속도를 ${Z.top} m/s로 정했습니다.`}}
   if(c==='sethome'){Z.home=Z.p.slice(0,2);say('info','복귀 지점을 지금 자리로 바꿈');return{ok:true,msg:'지금 자리를 복귀 지점으로 정했습니다.'}}
   return{ok:false,msg:'모르는 명령입니다.'}}};
