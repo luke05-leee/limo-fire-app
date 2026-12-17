@@ -23,6 +23,7 @@ p{margin:0}
 [hidden]{display:none!important}
 #app{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) 0 env(safe-area-inset-left,0)}
 #note{background:var(--ink);color:var(--bg);font-size:13px;padding:5px 16px;text-align:center}
+#note.live{background:#1a8549;color:#fff;font-weight:600}
 #lost{background:var(--fire);color:#fff;padding:8px 16px;font-weight:600;font-size:15px}
 #top{padding:10px 16px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:start}
 #mode{font-size:28px;line-height:1.15;font-weight:800;letter-spacing:-.02em}
@@ -180,11 +181,11 @@ input{font:700 28px/1 ui-monospace,monospace;letter-spacing:.4em;text-align:cent
 <dialog id="d-home"><h2>로봇을 복귀시킬까요?</h2><p id="d-home-t"></p><div class="row"><button class="go" id="h-go">복귀 시작</button><button id="h-set">지금 자리를 복귀 지점으로</button><button id="h-no">취소</button></div></dialog>
 <dialog id="d-fire"><h2>수동 발사</h2><figure><div class="screen"><canvas id="f-cam" hidden></canvas><img id="f-img" alt="로봇 카메라 영상" hidden><p>영상을 기다리는 중</p></div></figure><dl id="f-aim"></dl><p id="f-why" role="status"></p><div class="row"><button id="f-halt">로봇 멈추기</button><button id="f-go" class="hold"><i></i><span>1초 눌러 발사</span></button><button id="f-no" autofocus>닫기</button></div></dialog>
 <dialog id="d-pin"><form id="pinf"><h2>조작 PIN</h2><p>보기는 누구나 할 수 있고, 조작은 PIN을 넣은 폰만 할 수 있습니다.</p><input id="pin" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="조작 PIN"><div id="pinerr" role="alert"></div><div class="row"><button class="go">확인</button><button type="button" id="p-no">취소</button></div></form></dialog>
-<script src="demo.js?4e5a2ca4"></script>
+<script src="demo.js?d1e1ac70"></script>
 <script>
 {
 const $=i=>document.getElementById(i),root=document.documentElement,live=root.dataset.src==='robot',wide=matchMedia('(min-width:900px)');
-let S=null,at=0,map=null,bmp=null,mapRev=-1,tab='v-map',trail=[],show=null;
+let watch='',S=null,at=0,map=null,bmp=null,mapRev=-1,tab='v-map',trail=[],show=null;
 const css=n=>getComputedStyle(root).getPropertyValue(n);
 // 캔버스는 light-dark() 를 못 풀 수 있어 실제 색으로 바꿔 둔다
 let C={};const probe=document.createElement('i');probe.hidden=true;document.body.append(probe);
@@ -205,11 +206,15 @@ $('pinf').onsubmit=async e=>{e.preventDefault();const p=$('pin').value.trim(),r=
 $('p-no').onclick=()=>$('d-pin').close();
 $('d-pin').onclose=()=>{pinDone?.(false);pinDone=null};
 async function act(cmd,more){
+ if(watch)return toast(LOOK);
  if(live&&!store.get()&&!await askPin())return;
  let r=await post(cmd,store.get(),more);
  if(!r.ok&&r.msg.startsWith('PIN이 맞지')){store.set('');if(!await askPin())return;r=await post(cmd,store.get(),more)}
  toast(r.msg,!r.ok);
 }
+// 심사위원용 실시간 보기: 중계에는 명령을 받는 곳이 없다. 단추는 무엇이 있는지 보이게 두고, 누르면 알려 준다
+const LOOK='보기 전용 화면입니다. 로봇은 소방관의 앱에서만 조작합니다.';
+document.addEventListener('click',e=>{if(watch&&e.target.closest('#acts button,#v-man button')){e.stopImmediatePropagation();e.preventDefault();toast(LOOK)}},true);
 let toastT;
 function toast(m,bad){const t=$('toast');t.textContent=m;t.className=bad?'bad':'';t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,bad?7000:Math.max(3000,m.length*90))}
 
@@ -282,9 +287,10 @@ let logN=-1;
 function render(){
  if(!S)return;
  const old=(Date.now()-at)/1000,gone=old>2;
- $('app').classList.toggle('stale',gone);
+ $('app').classList.toggle('stale',gone||!S.alive);
  $('lost').hidden=!gone;
- if(gone)$('lost').textContent=`로봇과 연결이 끊겼습니다. ${Math.round(old)}초 전 화면입니다. 급하면 리모컨 SWB를 내려 멈추세요.`;
+ if(!gone&&!S.alive){$('lost').hidden=false;$('lost').textContent='앱은 연결됐지만 로봇 값이 안 옵니다. 로봇 프로그램이 켜져 있는지 확인하세요.'}
+ if(gone)$('lost').textContent=`로봇과 연결이 끊겼습니다. ${Math.round(old)}초 전 화면입니다.`+(watch?'':' 급하면 리모컨 SWB를 내려 멈추세요.');
  const e=S.estop;
  $('top').classList.toggle('stopped',!!e);
  $('mode').textContent=e?'비상정지':S.mode;
@@ -338,12 +344,12 @@ function radar(){
  for(const p of S.radar||[]){const d=Math.min(Math.hypot(p[0],p[1]),3.15),a=Math.atan2(p[1],p[0]),X=x-Math.sin(a)*d*R/3,Y=y-Math.cos(a)*d*R/3;g.fillStyle=C.radar;g.beginPath();g.arc(X,Y,7,0,7);g.fill();g.fillStyle=C.ink;g.fillText(Math.hypot(p[0],p[1]).toFixed(1)+' m',X,Y-12)}
 }
 // 카메라: 볼 때만 가져온다
-let camBusy=0,camAt=0;
+let camBusy=0,camAt=0,camGap=0;
 setInterval(async()=>{
- const fo=$('d-fire').open;if($('v-cam').hidden&&!fo||document.hidden){camAt=0;return}if(camBusy)return;camAt||=Date.now();
- if(!live){$('cam').hidden=false;$('cam-no').hidden=true;$('cam-s').textContent='가상 영상';demo.camera($('cam'));if(fo){$('f-cam').hidden=false;demo.camera($('f-cam'))}return}
- camBusy=1;try{const r=await fetch('/api/camera.jpg',{signal:AbortSignal.timeout?.(3000)});if(!r.ok)throw 0;const b=URL.createObjectURL(await r.blob()),i=$('camimg');const o=i.src;i.src=$('f-img').src=b;await i.decode().catch(()=>{});$('f-img').hidden=false;if(o)URL.revokeObjectURL(o);i.hidden=false;$('cam-no').hidden=true}
- catch{$('camimg').hidden=$('f-img').hidden=true;$('cam-no').hidden=false;$('cam-no').textContent=Date.now()-camAt<6000?'영상을 기다리는 중':'카메라 영상이 안 옵니다'}camBusy=0},live?330:120);
+ const fo=$('d-fire').open;if($('v-cam').hidden&&!fo||document.hidden){camAt=0;return}if(camBusy||watch&&Date.now()-camGap<500)return;camGap=Date.now();camAt||=Date.now();
+ if(!live&&!watch){$('cam').hidden=false;$('cam-no').hidden=true;$('cam-s').textContent='가상 영상';demo.camera($('cam'));if(fo){$('f-cam').hidden=false;demo.camera($('f-cam'))}return}
+ camBusy=1;try{const r=await fetch(watch+'/api/camera.jpg',{signal:AbortSignal.timeout?.(3000)});if(!r.ok)throw 0;const b=URL.createObjectURL(await r.blob()),i=$('camimg');const o=i.src;i.src=$('f-img').src=b;await i.decode().catch(()=>{});$('f-img').hidden=false;if(o)URL.revokeObjectURL(o);i.hidden=false;$('cam-no').hidden=true}
+ catch{$('camimg').hidden=$('f-img').hidden=true;$('cam-no').hidden=false;$('cam-no').textContent=Date.now()-camAt<6000?'영상을 기다리는 중':'카메라 영상이 안 옵니다'}camBusy=0},live?330:120); // 실시간 보기는 camBusy 와 아래 camGap 으로 늦춘다
 
 // ---- 평면도
 let V={x:0,y:0,s:60},follow='fit';const mc=$('map');
@@ -400,14 +406,28 @@ function onMap(m){if(!m)return;map=m;paintMap()}
 async function onState(s){
  S=s;at=Date.now();
  const p=s.pose,l=trail.at(-1);if(p&&(!l||Math.hypot(p[0]-l[0],p[1]-l[1])>.05)){if(l&&Math.hypot(p[0]-l[0],p[1]-l[1])>1.5)trail=[];trail.push(p.slice(0,2));if(trail.length>1500)trail.shift()}
- if(live&&s.map_rev!==mapRev){const r=s.map_rev;mapRev=r;try{onMap(await(await fetch('/api/map')).json())}catch{if(mapRev===r)mapRev=-1}}
+ if((live||watch)&&s.map_rev!==mapRev){const r=s.map_rev;mapRev=r;try{onMap(await(await fetch(watch+'/api/map')).json())}catch{if(mapRev===r)mapRev=-1}}
  render();
 }
 colors();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',colors);new MutationObserver(colors).observe(root,{attributes:true,attributeFilter:['data-theme']});
 views();requestAnimationFrame(draw);setInterval(render,500);
 if(live){for(const[r,h]of[['manifest','/manifest.json'],['apple-touch-icon','/icon.png'],['icon','/icon.png']]){const l=document.createElement('link');l.rel=r;l.href=h;document.head.append(l)}
  const go=()=>{const e=new EventSource('/api/events');e.onmessage=m=>onState(JSON.parse(m.data));e.onerror=()=>{if(e.readyState===2)setTimeout(go,1000)}};go()}
-else{$('note').hidden=false;if(demo.locked)$('note').textContent='시연 화면: 지도 외에는 가상, 단추는 설명만 나옵니다';demo.start(s=>{if(s.reset){trail=[];show=null}onState(s)},onMap)}
+else(async()=>{
+ // 공개 페이지: live.json 에 중계 주소가 있고 로봇 값이 오면 실시간(보기 전용), 아니면 가상 시연. 열어 둔 채로도 실시간이 켜지고 꺼지면 저절로 바뀐다
+ const pull=async u=>{const r=await fetch(u+'/api/state',{signal:AbortSignal.timeout(4000)});if(!r.ok)throw 0;const s=await r.json();if(!s.alive)throw 0;return s};
+ const find=async()=>{try{const u=(await(await fetch('live.json?'+Date.now())).json()).url;if(!/^https:\/\/[\w.-]+$/.test(u)&&!/^http:\/\/127\.0\.0\.1:\d+$/.test(u))return'';await pull(u);return u}catch{return''}};
+ const again=()=>setTimeout(()=>location.reload(),Math.random()*3000); // 모든 폰이 한꺼번에 몰리지 않게
+ $('note').hidden=false;
+ if(!new URLSearchParams(location.search).has('demo')&&(watch=await find())){
+  $('note').textContent='실시간: 실제 로봇의 지금 영상과 센서값 (보기 전용)';$('note').classList.add('live');
+  const go=async()=>{if(!document.hidden)try{await onState(await pull(watch))}catch{if(at&&Date.now()-at>15000)return again()}setTimeout(go,400)};at=Date.now();go();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)at=Date.now()});
+ }else{
+  if(demo.locked)$('note').textContent='시연 화면: 지도 외에는 가상, 단추는 설명만 나옵니다';demo.start(s=>{if(s.reset){trail=[];show=null}onState(s)},onMap);
+  if(!new URLSearchParams(location.search).has('demo')&&!new URLSearchParams(location.search).has('control'))setInterval(async()=>{if(!document.hidden&&await find())again()},30000);
+ }
+})()
 }
 </script>
 </body>
