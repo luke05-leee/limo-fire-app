@@ -170,7 +170,7 @@ input{font:700 28px/1 ui-monospace,monospace;letter-spacing:.4em;text-align:cent
     <div class="ctl"><h2>수동 발사</h2><p id="m-fi-t"></p><button id="fire">발사 준비</button></div>
     <div class="ctl wide"><h2>최고 속도</h2><p id="m-v-t"></p><div id="speed" role="group" aria-label="최고 속도"></div></div>
    </div></section>
-   <section id="v-sense" hidden><div class="pad"><h2>로봇 상태</h2><dl id="s-robot"></dl><h2>센서</h2><dl id="s-sense"></dl></div></section>
+   <section id="v-sense" hidden><div class="pad"><h2 id="h-robot">로봇 상태</h2><dl id="s-robot"></dl><h2 id="h-sense">센서</h2><dl id="s-sense"></dl></div></section>
    <section id="v-log" hidden><div class="pad"><h2>현장 기록</h2><ol id="log"></ol><p id="log-no">아직 기록이 없습니다.</p></div></section>
   </div>
   <div id="toast" role="status" hidden></div>
@@ -185,7 +185,7 @@ input{font:700 28px/1 ui-monospace,monospace;letter-spacing:.4em;text-align:cent
 <script>
 {
 const $=i=>document.getElementById(i),root=document.documentElement,live=root.dataset.src==='robot',wide=matchMedia('(min-width:900px)');
-let watch='',S=null,at=0,map=null,bmp=null,mapRev=-1,tab='v-map',trail=[],show=null;
+let watch='',cam='',camOk=0,S=null,at=0,map=null,bmp=null,mapRev=-1,tab='v-map',trail=[],show=null;
 const css=n=>getComputedStyle(root).getPropertyValue(n);
 // 캔버스는 light-dark() 를 못 풀 수 있어 실제 색으로 바꿔 둔다
 let C={};const probe=document.createElement('i');probe.hidden=true;document.body.append(probe);
@@ -315,7 +315,7 @@ function render(){
    ['배터리',S.battery==null?'모름':S.battery.toFixed(1)+' V'+(low?', 부족':''),S.battery==null?'':low?'bad':'ok'],
    ['섀시 고장',S.chassis_age==null||S.chassis_age>2?'모름':S.fault&~3?'코드 '+(S.fault&~3).toString(16).toUpperCase():'없음',S.chassis_age==null||S.chassis_age>2?'':S.fault&~3?'bad':'ok'],
    ['불 대응 임무',S.mission?'켜짐':'꺼짐',null],['대피 안내 방송',S.speaker?'방송 중':'꺼짐',S.speaker?'warn':null]]);
-  rows($('s-sense'),[['라이다',...s(a.lidar,S.smoke?'warn':'ok',S.smoke?'연기로 믿지 않음':'')],['카메라',...s(a.camera)],['열화상',...s(a.thermal,'ok',S.thermal?`최고 ${S.thermal.max.toFixed(1)} °C`:'')],
+  rows($('s-sense'),[['라이다',...s(a.lidar,S.smoke?'warn':'ok',S.smoke?'연기로 믿지 않음':'')],['카메라',...(fake?cam?['실제 영상','ok']:['가상 영상','ok']:s(a.camera))],['열화상',...s(a.thermal,'ok',S.thermal?`최고 ${S.thermal.max.toFixed(1)} °C`:'')],
    ['레이더',...s(a.radar,'ok',S.radar?`표적 ${S.radar.length}개`:'')],['초음파 왼쪽',...s(a.sonar,S.sonar[0]<.3?'warn':'ok',so[0])],['초음파 오른쪽',...s(a.sonar,S.sonar[1]<.3?'warn':'ok',so[1])],['바퀴',...s(a.wheel)]]);
  }
  if(!$('v-log').hidden&&(S.events[0]?.n??0)!==logN){logN=S.events[0]?.n??0;
@@ -328,15 +328,16 @@ function size(c){const r=c.getBoundingClientRect(),k=Math.min(devicePixelRatio||
 const heat=[[10,8,40],[90,20,110],[190,45,80],[240,130,30],[255,235,150]];
 const ramp=t=>{t=Math.max(0,Math.min(.999,t))*4;const i=t|0,f=t-i;return heat[i].map((v,k)=>v+(heat[i+1][k]-v)*f)};
 const tc=document.createElement('canvas');
+let fake=''; // 가상 값을 보일 때 이름표 '가상 '
 function thermal(){
- const t=S.thermal,[g,w,h]=size($('th'));g.clearRect(0,0,w,h);$('th-no').hidden=!!t;$('th-s').textContent=t?`최고 ${t.max.toFixed(1)} °C`:'';if(!t)return;
+ const t=S.thermal,[g,w,h]=size($('th'));g.clearRect(0,0,w,h);$('th-no').hidden=!!t;$('th-s').textContent=t?`${fake||'최고 '}${t.max.toFixed(1)} °C`:'';if(!t)return;
  const px=atob(t.px);tc.width=t.w;tc.height=t.h;const x=tc.getContext('2d'),im=x.createImageData(t.w,t.h);
  const top=Math.max(40,t.max);for(let i=0;i<px.length;i++){const c=ramp((px.charCodeAt(i)/2-15)/(top-15));im.data.set([c[0],c[1],c[2],255],i*4)}x.putImageData(im,0,0);
  const k=Math.max(w/t.w,h/t.h),ox=(w-t.w*k)/2,oy=(h-t.h*k)/2;g.imageSmoothingEnabled=true;g.drawImage(tc,ox,oy,t.w*k,t.h*k);
  const X=ox+(t.at[0]+.5)*k,Y=oy+(t.at[1]+.5)*k;g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(X,Y,9,0,7);g.stroke();
 }
 function radar(){
- const[g,w,h]=size($('ra')),R=Math.min(h-34,(w/2-24)/Math.sin(Math.PI/3)),x=w/2,y=(h+R)/2;g.clearRect(0,0,w,h);$('ra-s').textContent=S.radar?`${S.radar.length}개`:'안 옴';
+ const[g,w,h]=size($('ra')),R=Math.min(h-34,(w/2-24)/Math.sin(Math.PI/3)),x=w/2,y=(h+R)/2;g.clearRect(0,0,w,h);$('ra-s').textContent=S.radar?`${fake}${S.radar.length}개`:'안 옴';
  g.strokeStyle=C.radar;g.fillStyle=C.radar;g.globalAlpha=.14;g.beginPath();g.moveTo(x,y);g.arc(x,y,R,-Math.PI*5/6,-Math.PI/6);g.closePath();g.fill();g.globalAlpha=.5;
  for(const m of[1,2,3]){g.beginPath();g.arc(x,y,R*m/3,-Math.PI*5/6,-Math.PI/6);g.stroke()}g.globalAlpha=1;g.font='600 13px sans-serif';g.textAlign='center';
  g.fillStyle=C.dim;for(const m of[1,2,3])g.fillText(m+' m',x-Math.sin(Math.PI/3)*R*m/3,y-R*m/6+15);
@@ -344,12 +345,14 @@ function radar(){
  for(const p of S.radar||[]){const d=Math.min(Math.hypot(p[0],p[1]),3.15),a=Math.atan2(p[1],p[0]),X=x-Math.sin(a)*d*R/3,Y=y-Math.cos(a)*d*R/3;g.fillStyle=C.radar;g.beginPath();g.arc(X,Y,7,0,7);g.fill();g.fillStyle=C.ink;g.fillText(Math.hypot(p[0],p[1]).toFixed(1)+' m',X,Y-12)}
 }
 // 카메라: 볼 때만 가져온다
-let camBusy=0,camAt=0,camGap=0;
+let camBusy=0,camAt=0,camGap=0,note0='';
+// 카메라만 실제로 보기를 켜고 끔. 위 띠는 무엇이 실제이고 무엇이 가상인지 늘 알린다
+function mix(u){if(u&&!cam){note0=$('note').textContent;camOk=Date.now()}cam=u;$('note').textContent=u?'카메라만 실제 로봇 영상, 나머지 값은 가상입니다':note0;$('h-sense').textContent=u?'센서 (카메라 외에는 가상값)':'센서 (가상값)'}
 setInterval(async()=>{
- const fo=$('d-fire').open;if($('v-cam').hidden&&!fo||document.hidden){camAt=0;return}if(camBusy||watch&&Date.now()-camGap<500)return;camGap=Date.now();camAt||=Date.now();
- if(!live&&!watch){$('cam').hidden=false;$('cam-no').hidden=true;$('cam-s').textContent='가상 영상';demo.camera($('cam'));if(fo){$('f-cam').hidden=false;demo.camera($('f-cam'))}return}
- camBusy=1;try{const r=await fetch(watch+'/api/camera.jpg',{signal:AbortSignal.timeout?.(3000)});if(!r.ok)throw 0;const b=URL.createObjectURL(await r.blob()),i=$('camimg');const o=i.src;i.src=$('f-img').src=b;await i.decode().catch(()=>{});$('f-img').hidden=false;if(o)URL.revokeObjectURL(o);i.hidden=false;$('cam-no').hidden=true}
- catch{$('camimg').hidden=$('f-img').hidden=true;$('cam-no').hidden=false;$('cam-no').textContent=Date.now()-camAt<6000?'영상을 기다리는 중':'카메라 영상이 안 옵니다'}camBusy=0},live?330:120); // 실시간 보기는 camBusy 와 아래 camGap 으로 늦춘다
+ const fo=$('d-fire').open;if($('v-cam').hidden&&!fo||document.hidden){camAt=0;return}if(camBusy||(watch||cam)&&Date.now()-camGap<500)return;camGap=Date.now();camAt||=Date.now();
+ if(!live&&!watch&&!cam){$('camimg').hidden=$('f-img').hidden=true;$('cam').hidden=false;$('cam-no').hidden=true;$('cam-s').textContent='가상 영상';demo.camera($('cam'));if(fo){$('f-cam').hidden=false;demo.camera($('f-cam'))}return}
+ camBusy=1;try{const r=await fetch((cam||watch)+'/api/camera.jpg',{signal:AbortSignal.timeout?.(3000)});if(!r.ok)throw 0;const b=URL.createObjectURL(await r.blob()),i=$('camimg');if(cam){camOk=Date.now();$('cam').hidden=$('f-cam').hidden=true;$('cam-s').textContent='실제 로봇 영상'}const o=i.src;i.src=$('f-img').src=b;await i.decode().catch(()=>{});$('f-img').hidden=false;if(o)URL.revokeObjectURL(o);i.hidden=false;$('cam-no').hidden=true}
+ catch{if(cam&&Date.now()-camOk>8000)mix('');$('camimg').hidden=$('f-img').hidden=true;$('cam-no').hidden=false;$('cam-no').textContent=Date.now()-camAt<6000?'영상을 기다리는 중':'카메라 영상이 안 옵니다'}camBusy=0},live?330:120); // 실시간 보기는 camBusy 와 아래 camGap 으로 늦춘다
 
 // ---- 평면도
 let V={x:0,y:0,s:60},follow='fit';const mc=$('map');
@@ -417,15 +420,20 @@ else(async()=>{
  // 공개 페이지: live.json 에 중계 주소가 있고 로봇 값이 오면 실시간(보기 전용), 아니면 가상 시연. 열어 둔 채로도 실시간이 켜지고 꺼지면 저절로 바뀐다
  const pull=async u=>{const r=await fetch(u+'/api/state',{signal:AbortSignal.timeout(4000)});if(!r.ok)throw 0;const s=await r.json();if(!s.alive)throw 0;return s};
  const find=async()=>{try{const u=(await(await fetch('live.json?'+Date.now())).json()).url;if(!/^https:\/\/[\w.-]+$/.test(u)&&!/^http:\/\/127\.0\.0\.1:\d+$/.test(u))return'';await pull(u);return u}catch{return''}};
+ // live.json 에 "camera_only":true 면 카메라만 실제 영상이고 지도·위치·센서는 demo.js 가상값 (2026-12-17 센서 고장). 되돌리려면 false
+ const onlyCam=async()=>{try{const j=await(await fetch('live.json?'+Date.now())).json();return j.camera_only===true&&(/^https:\/\/[\w.-]+$/.test(j.url)||/^http:\/\/127\.0\.0\.1:\d+$/.test(j.url))?j.url:''}catch{return''}};
  const again=()=>setTimeout(()=>location.reload(),Math.random()*3000); // 모든 폰이 한꺼번에 몰리지 않게
  $('note').hidden=false;
- if(!new URLSearchParams(location.search).has('demo')&&(watch=await find())){
+ const q=new URLSearchParams(location.search),camUrl=q.has('demo')?'':await onlyCam();
+ if(!camUrl&&!q.has('demo')&&(watch=await find())){
   $('note').textContent='실시간: 실제 로봇의 지금 영상과 센서값 (보기 전용)';$('note').classList.add('live');
   const go=async()=>{if(!document.hidden)try{await onState(await pull(watch))}catch{if(at&&Date.now()-at>15000)return again()}setTimeout(go,400)};at=Date.now();go();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)at=Date.now()});
  }else{
   if(demo.locked)$('note').textContent='시연 화면: 지도 외에는 가상, 단추는 설명만 나옵니다';demo.start(s=>{if(s.reset){trail=[];show=null}onState(s)},onMap);
-  if(!new URLSearchParams(location.search).has('demo')&&!new URLSearchParams(location.search).has('control'))setInterval(async()=>{if(!document.hidden&&await find())again()},30000);
+  fake='가상 ';$('h-robot').textContent='로봇 상태 (가상값)';$('h-sense').textContent='센서 (가상값)';
+  if(camUrl){const look=async()=>{if(document.hidden||cam&&Date.now()-camOk<9000)return;try{const r=await fetch(camUrl+'/api/camera.jpg',{signal:AbortSignal.timeout(4000)});if(!r.ok||!(await r.blob()).size)throw 0;mix(camUrl);camOk=Date.now()}catch{if(cam)mix('')}};look();setInterval(look,10000)}
+  else if(!q.has('demo')&&!q.has('control'))setInterval(async()=>{if(!document.hidden&&await find())again()},30000);
  }
 })()
 }
