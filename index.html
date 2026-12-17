@@ -180,7 +180,7 @@ input{font:700 28px/1 ui-monospace,monospace;letter-spacing:.4em;text-align:cent
 <dialog id="d-home"><h2>로봇을 복귀시킬까요?</h2><p id="d-home-t"></p><div class="row"><button class="go" id="h-go">복귀 시작</button><button id="h-set">지금 자리를 복귀 지점으로</button><button id="h-no">취소</button></div></dialog>
 <dialog id="d-fire"><h2>수동 발사</h2><figure><div class="screen"><canvas id="f-cam" hidden></canvas><img id="f-img" alt="로봇 카메라 영상" hidden><p>영상을 기다리는 중</p></div></figure><dl id="f-aim"></dl><p id="f-why" role="status"></p><div class="row"><button id="f-halt">로봇 멈추기</button><button id="f-go" class="hold"><i></i><span>1초 눌러 발사</span></button><button id="f-no" autofocus>닫기</button></div></dialog>
 <dialog id="d-pin"><form id="pinf"><h2>조작 PIN</h2><p>보기는 누구나 할 수 있고, 조작은 PIN을 넣은 폰만 할 수 있습니다.</p><input id="pin" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="조작 PIN"><div id="pinerr" role="alert"></div><div class="row"><button class="go">확인</button><button type="button" id="p-no">취소</button></div></form></dialog>
-<script src="demo.js?778f26f1"></script>
+<script src="demo.js?4e5a2ca4"></script>
 <script>
 {
 const $=i=>document.getElementById(i),root=document.documentElement,live=root.dataset.src==='robot',wide=matchMedia('(min-width:900px)');
@@ -211,7 +211,7 @@ async function act(cmd,more){
  toast(r.msg,!r.ok);
 }
 let toastT;
-function toast(m,bad){const t=$('toast');t.textContent=m;t.className=bad?'bad':'';t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,bad?7000:3000)}
+function toast(m,bad){const t=$('toast');t.textContent=m;t.className=bad?'bad':'';t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,bad?7000:Math.max(3000,m.length*90))}
 
 // 비상정지는 한 번 누르면 바로, 해제는 1초 눌러야
 function holder(b,can,go){let t=0;
@@ -268,7 +268,7 @@ function manual(){
  $('m-sp-t').textContent=p.on?'사이렌과 대피 안내가 나오고 있습니다':p.no||'사이렌과 대피 안내를 끌 때까지 냅니다';
  const f=$('fire');f.disabled=!!S.estop||S.fire.on;f.classList.toggle('on',S.fire.on);f.textContent=S.fire.on?'발사 중':'발사 준비';
  $('m-fi-t').textContent=S.fire.on?S.detail:S.fire.no&&S.fire.no!==all?S.fire.no:'영상을 확인한 뒤 1초 눌러 쏩니다';
- $('m-v-t').textContent=S.speed==null?'지금은 로봇 설정 그대로입니다':S.speed_miss.length?`${S.speed_miss.join(', ')}에는 아직 적용되지 않았습니다`:'탐사, 주행, 연기 모드에 함께 적용됩니다';
+ $('m-v-t').textContent=S.speed==null?'지금은 로봇 설정 그대로입니다':S.speed_miss.length?`${S.speed_miss.join(', ')}에는 아직 적용되지 않았습니다`:`${S.speed_for.join(', ')}에 적용됩니다`;
 }
 // 모드 띠: 지금 하는 것만 색으로 찬다. 글은 위 #mode 가 읽어 주므로 화면 낭독에서는 뺌
 const MODES=[['idle','대기','light-dark(#4a5568,#66748a)','<circle cx="12" cy="12" r="8"/><path d="M10 9v6M14 9v6"/>'],['explore','탐사','#2369b8','<path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14"/>'],['patrol','순찰','#0f7a7a','<path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5"/>'],['search','수색','#7a36b5','<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/><path d="M7.500 13c.3-2 5.700-2 6 0"/><circle cx="10.500" cy="8.500" r="1.500"/>'],['fire','진압','#d7263d','<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 3-6 1 2 2 2 2 2 1-2 1-5 1-7z"/>'],['home','복귀','#1a8549','<path d="M3 11l9-8 9 8M6 9v11h12V9M10 20v-6h4v6"/>']];
@@ -407,7 +407,7 @@ colors();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',col
 views();requestAnimationFrame(draw);setInterval(render,500);
 if(live){for(const[r,h]of[['manifest','/manifest.json'],['apple-touch-icon','/icon.png'],['icon','/icon.png']]){const l=document.createElement('link');l.rel=r;l.href=h;document.head.append(l)}
  const go=()=>{const e=new EventSource('/api/events');e.onmessage=m=>onState(JSON.parse(m.data));e.onerror=()=>{if(e.readyState===2)setTimeout(go,1000)}};go()}
-else{$('note').hidden=false;demo.start(s=>{if(s.reset){trail=[];show=null}onState(s)},onMap)}
+else{$('note').hidden=false;if(demo.locked)$('note').textContent='시연 화면: 지도 외에는 가상, 단추는 설명만 나옵니다';demo.start(s=>{if(s.reset){trail=[];show=null}onState(s)},onMap)}
 }
 </script>
 </body>

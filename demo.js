@@ -85,7 +85,8 @@ function state(){
  const sonar=[.35,-.35].map(a=>{const d=ray(p[0],p[1],p[2]+a,4);return d<3?d:null}),xy=q=>({x:q[0],y:q[1]}),a=()=>.05+Math.random()*.1;
  const r={pose:[...p],pose_age:.02,pose_by:on?'초음파·바퀴':'라이다',pose_unsure:false,vel:[Z.v,Z.w],mode,detail,auto:true,battery:11.9-Z.t*.0006,fault:0,chassis_age:.02,smoke:on,mission:!Z.estop&&Z.ret==='none',speaker:Z.speaker>0,mode_key:key,man:{explore:{on:Z.step==='explore'&&!Z.estop&&Z.ret!=='going',no:common||(on?'연기 모드에서는 탐사할 수 없습니다. 탐사는 라이다로 장애물을 피합니다.':null)},search:{on:['spin','sweep'].includes(Z.step)&&!Z.estop&&Z.ret!=='going',no:common},speaker:{on:Z.speaker>0,no:null}},
   scan:sc,path:Z.path&&!Z.estop?[p.slice(0,2),...Z.path]:null,people:Z.people.map(xy),fires:Z.fires.map(xy),things:[],radar:rel,radar_map:rad,sonar,thermal:thermal(),
-  age:{lidar:a(),camera:a(),thermal:a(),radar:a(),sonar:a(),wheel:.02},home:Z.home,speed:Z.top,speed_steps:[.2,.4,.7],speed_miss:[],estop:Z.estop?{for:Z.estop,still:still&&Z.estop>.4}:null,fire:{on:!!Z.shot,no:noFire(),moving:moving()&&!turning()},ret:Z.ret,ret_msg:'',events:Z.ev,reset:Z.reset};
+  age:{lidar:a(),camera:a(),thermal:a(),radar:a(),sonar:a(),wheel:.02},home:Z.home,speed:Z.top,speed_steps:[.2,.4,.7],speed_miss:[],speed_for:['탐사','주행','연기 모드'],estop:Z.estop?{for:Z.estop,still:still&&Z.estop>.4}:null,fire:{on:!!Z.shot,no:noFire(),moving:moving()&&!turning()},ret:Z.ret,ret_msg:'',events:Z.ev,reset:Z.reset};
+ if(locked){for(const k in r.man)r.man[k].no=null;r.fire={on:false,no:null,moving:false}} // 설명을 볼 수 있게 단추를 다 열어 둠
  Z.reset=false;return r;
 }
 // 거절하는 까닭은 로봇 쪽(robot.rs fire_refusal)과 같게
@@ -115,7 +116,13 @@ function camera(c){
  if(Z.smoke>0)for(let i=0;i<7;i++){const x=(i*97+Z.t*(9+i*3))%(w+200)-100,y=60+i*34+Math.sin(Z.t*.4+i)*12,r=g.createRadialGradient(x,y,5,x,y,110);r.addColorStop(0,`rgba(190,192,195,${.28*Z.smoke})`);r.addColorStop(1,'rgba(190,192,195,0)');g.fillStyle=r;g.fillRect(0,0,w,h)}
  g.font='700 14px sans-serif';for(const[x,y,bw,bh,n,c2]of box){g.strokeStyle=g.fillStyle=c2;g.lineWidth=3;g.strokeRect(x,y,bw,bh);g.fillRect(x-1.5,y-20,n.length*8+12,20);g.fillStyle='#fff';g.fillText(n,x+5,y-5)}
 }
-return{camera,
+// 청중이 여는 시연 화면은 보기만: 단추를 누르면 실제 로봇이 할 일을 설명하고 가상 로봇은 정해진 순서대로 계속 간다.
+// 발표자가 조작까지 보여 줄 때는 주소 뒤에 ?control
+const locked=!new URLSearchParams(location.search).has('control');
+const SHOW={stop:'비상정지를 누르면 로봇이 하던 일을 모두 멈추고, 해제할 때까지 움직이지 않습니다.',home:'복귀를 누르면 로봇이 하던 일을 멈추고 복귀 지점까지 스스로 돌아옵니다.',sethome:'로봇이 지금 있는 자리를 복귀 지점으로 정합니다.',
+ explore:'탐사를 켜면 로봇이 스스로 다니며 지도를 만듭니다.',search:'수색을 켜면 로봇이 연기 속에서 레이더와 열화상으로 사람을 찾습니다.',smoke_off:'연기 모드를 끄면 다시 라이다와 카메라로 주행합니다.',speaker:'대피 방송을 켜면 로봇 스피커에서 안내가 나옵니다.',
+ fire:'1초 누르면 공을 장전해 로봇 앞쪽으로 발사합니다.',speed:'로봇이 달리는 최고 속도를 바꿉니다.'};
+return{camera,locked,
  start(s,m){emitS=s;emitM=m;reset();let last=performance.now(),sent=0,mapAt=0,dirty=true;
   // 처음 열었을 때 빈 화면이 아니게 탐사 중간부터
   for(let i=0;i<140;i++){tick(.05);if(i%4===0)scan()}
@@ -124,6 +131,7 @@ return{camera,
    if(n-sent>190){sent=n;lastScan=scan();dirty||=lastScan[1];if(dirty&&n-mapAt>450){mapAt=n;dirty=false;m(mapJson())}s(state())}};
   run();setInterval(run,50)},
  async cmd(c,o){await new Promise(r=>setTimeout(r,120));
+  if(locked)return{ok:true,msg:(SHOW[c]||'')+' 시연 화면에서는 설명만 보여 줍니다.'};
   if(c==='stop'){if(!Z.estop){if(Z.shot){Z.shot=0;say('warn','발사 취소됨. 공이 장전돼 있을 수 있음')}Z.estop=.001;if(Z.ret!=='going')Z.saved??=null;if(!['rest','idle'].includes(Z.step))Z.saved=Z.step;Z.ret='none';Z.path=null;say('stop','비상정지')}return{ok:true,msg:'비상정지를 걸었습니다.'}}
   if(c==='release'){Z.estop=0;if(Z.saved){Z.step='idle';Z.wait=60}else{Z.step='rest';Z.wait=25}say('info','비상정지 해제, 로봇은 제자리에서 기다림');return{ok:true,msg:'해제했습니다. 로봇은 제자리에서 기다립니다.'}}
   if(c==='halt'){if(turning())return{ok:false,msg:'위치를 찾는 중입니다. 끝난 뒤 다시 누르세요.'};if(!['rest','idle'].includes(Z.step))Z.saved=Z.step;Z.ret='none';Z.path=null;Z.v=Z.w=0;Z.step=Z.saved?'idle':'rest';Z.wait=60;say('info','하던 일을 멈춤');return{ok:true,msg:'하던 일을 멈췄습니다.'}}
